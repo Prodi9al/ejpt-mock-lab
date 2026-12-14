@@ -14,7 +14,13 @@ def index():
     return jsonify({
         "service": "Internal HR & Asset API",
         "version": "1.2.4",
-        "endpoints": ["/api/v1/assets", "/api/v1/export?file=assets.json"],
+    })
+
+
+@app.get("/api/v1/")
+def api_root():
+    return jsonify({
+        "resources": ["assets", "export"],
     })
 
 

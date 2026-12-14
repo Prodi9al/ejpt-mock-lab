@@ -21,7 +21,7 @@ DOMAINS = [
     ("Host & Network Pentesting (35%)", range(30, 46)),
 ]
 CASE_SENSITIVE_QS = {"Q14", "Q28", "Q30", "Q31", "Q33", "Q35", "Q36", "Q38", "Q40", "Q42", "Q45"}
-SET_QS = {"Q2", "Q7", "Q8", "Q11"}
+SET_QS = {"Q2", "Q4", "Q7", "Q8", "Q11", "Q22"}
 
 
 def parse_submissions(text: str) -> dict[str, str]:
@@ -39,22 +39,25 @@ def norm(s: str) -> str:
     return " ".join(s.strip().lower().split())
 
 
+def token_set(s: str) -> set[str]:
+    return {x.strip().lower() for x in re.split(r"[\s,]+", s) if x.strip()}
+
+
 def is_correct(q: str, given: str, expected) -> bool:
     if not given:
         return False
     if isinstance(expected, list):
         g_norm = norm(given)
-        return any(g_norm == norm(alt) or norm(alt) in g_norm for alt in expected)
+        if any(g_norm == norm(alt) for alt in expected):
+            return True
+        if q in SET_QS:
+            g_set = token_set(given)
+            return any(g_set == token_set(alt) for alt in expected)
+        return False
     if q in CASE_SENSITIVE_QS:
         return given.strip() == expected.strip()
     if q in SET_QS:
-        g_set = {x.strip() for x in re.split(r"[\s,]+", given) if x.strip()}
-        e_set = {x.strip() for x in re.split(r"[\s,]+", expected) if x.strip()}
-        return g_set == e_set
-    if "/" in expected:
-        alts = [norm(a) for a in expected.split("/")]
-        g_norm = norm(given)
-        return any(a in g_norm or g_norm == a for a in alts)
+        return token_set(given) == token_set(expected)
     return norm(given) == norm(expected)
 
 
@@ -138,10 +141,11 @@ def join_info(user_id: int) -> dict:
     lines += [
         "",
         "3) Verify access",
-        "   curl http://10.10.10.10/robots.txt",
+        "    curl http://10.10.10.10/robots.txt",
         "",
         "   DMZ entry: http://10.10.10.10",
         "   10.10.20.0/24 is NOT advertised; reach it through the dmz-web pivot.",
+        "   Reverse-shell listeners on your device must bind TCP 40000-40999.",
         "   Run /ejpt-questions for the assessment sheet and /ejpt-grade to submit.",
     ]
     return {"ok": True, "output": "\n".join(lines)}

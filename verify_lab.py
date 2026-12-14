@@ -19,6 +19,10 @@ def norm(s: str) -> str:
 
 def check(q: str, observed: str) -> None:
     expected = ANS[q]
+    if isinstance(expected, list):
+        options = [norm(e) for e in expected]
+        assert norm(observed) in options, f"{q} MISMATCH: observed={observed!r} expected one of {expected!r}"
+        return
     assert norm(observed) == norm(expected), f"{q} MISMATCH: observed={observed!r} expected={expected!r}"
 
 
@@ -62,7 +66,7 @@ def main() -> None:
             check("Q30", line.split("=", 1)[1])
     check("Q33", d["fr"])
     assert "10.10.20.20" in d["ih"]
-    assert "NOPASSWD: /usr/bin/find" in d["su"]
+    assert "NOPASSWD: /usr/bin/env" in d["su"]
     print("PASS: dmz-web live checks match answer_key.json")
 
     # Q9, Q10, Q18, Q22-Q26, Q35-Q40 via pivot from dmz-web -> int-linux
@@ -71,16 +75,19 @@ def main() -> None:
         "import ftplib, urllib.request, json; "
         "ftp = ftplib.FTP('10.10.20.20', timeout=5); ftp.login(); "
         "files = ftp.nlst('/pub'); "
-        "sb = []; ftp.retrlines('RETR /pub/shadow_backup.txt', sb.append); "
+        "legacy = ftp.nlst('/pub/legacy'); "
+        "sb = []; ftp.retrlines('RETR /pub/legacy/shadow_backup.txt', sb.append); "
         "idx = json.loads(urllib.request.urlopen('http://10.10.20.20:8080/').read().decode()); "
         "assets = json.loads(urllib.request.urlopen('http://10.10.20.20:8080/api/v1/assets').read().decode()); "
-        "print(json.dumps({'files': files, 'sb': sb, 'idx': idx, 'assets': assets}))"
+        "print(json.dumps({'files': files, 'legacy': legacy, 'sb': sb, 'idx': idx, 'assets': assets}))"
     ], text=True)
     ip = json.loads(int_probe)
     check("Q9", f"{ip['idx']['service']} {ip['idx']['version']}")
     win_asset = [a for a in ip["assets"]["assets"] if a["host"] == "int-win"][0]
     check("Q10", win_asset["role"])
-    assert any("README.txt" in f for f in ip["files"]) and any("shadow_backup.txt" in f for f in ip["files"])
+    assert any("README.txt" in f for f in ip["files"])
+    assert any("shadow_backup.txt" in f for f in ip["legacy"])
+    check("Q22", "README.txt, shadow_backup.txt")
     assert ip["sb"][0].startswith("devuser:$1$")
 
     int_local = subprocess.check_output([
@@ -98,9 +105,11 @@ def main() -> None:
     for line in il["wm"].splitlines():
         if line.startswith("username="):
             check("Q39", line.split("=", 1)[1])
-        elif line.startswith("password="):
-            check("Q40", line.split("=", 1)[1])
-    assert "NOPASSWD: /usr/bin/tar" in il["su"]
+        elif line.startswith("ntlm_hash="):
+            ntlm_value = line.split("=", 1)[1].strip().lower()
+            assert ntlm_value == KEY["credentials"]["win_svc"]["ntlm"].lower(), \
+                "stored Windows service NTLM hash does not match the seeded credential"
+    assert "NOPASSWD: /usr/bin/awk" in il["su"]
     print("PASS: int-linux live checks (through pivot + local) match answer_key.json")
 
     host_isolation_checks()
@@ -191,7 +200,7 @@ $o.remote = @(Get-LocalGroupMember -Group 'Remote Management Users' -ErrorAction
 $o.token = [IO.File]::ReadAllText('C:\Backup\audit_token.txt')
 $o.user_flag = [IO.File]::ReadAllText(('C:\Users\' + $svc + '\Desktop\flag_win_user.txt'))
 $o.system_flag = [IO.File]::ReadAllText('C:\Users\Administrator\Desktop\flag_win_system.txt')
-$o.task = [bool](Get-ScheduledTask -TaskName 'NexusOpsBackup' -ErrorAction SilentlyContinue)
+$o.task = [bool](Get-ScheduledTask -TaskName 'OpsJob07' -ErrorAction SilentlyContinue)
 $ic = (icacls.exe 'C:\ProgramData\eJPT\maintenance\backup-job.ps1') -join '|'
 $o.job_writable = ($ic -match ([regex]::Escape($svc) + ':.*\(M\)'))
 $o | ConvertTo-Json -Compress
@@ -205,7 +214,7 @@ $o | ConvertTo-Json -Compress
     check("Q29", "Remote Management Users")
     check("Q42", guest["user_flag"].strip())
     check("Q45", guest["system_flag"].strip())
-    assert guest["task"], "NexusOpsBackup scheduled task missing"
+    assert guest["task"], "OpsJob07 scheduled task missing"
     assert guest["job_writable"], "backup-job.ps1 is not writable by svc_backup"
     print("PASS: int-win account, audit token, flags and privesc surface match answer_key.json")
 

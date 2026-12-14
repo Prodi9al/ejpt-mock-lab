@@ -66,7 +66,7 @@ try {
     [IO.File]::WriteAllText($audit, [string]$seed.WIN_AUDIT_TOKEN)
     icacls.exe $backup /inheritance:r /grant:r "${svc}:(OI)(CI)(RX)" 'SYSTEM:(OI)(CI)(F)' 'Administrators:(OI)(CI)(F)' | Out-Null
     icacls.exe $audit /inheritance:r /grant:r "${svc}:(R)" 'SYSTEM:(F)' 'Administrators:(F)' | Out-Null
-    $notes = "NexusOps backup node`r`nNightly archives are scheduled by the platform team.`r`nMaintenance automation runs on a SYSTEM schedule every minute.`r`nJob definitions live under C:\ProgramData\eJPT\maintenance.`r`n"
+    $notes = "NexusOps backup node`r`nPlatform maintenance jobs run automatically under SYSTEM on this host.`r`nJob payloads live under C:\ProgramData\eJPT\maintenance.`r`n"
     $notesPath = Join-Path $backup 'backup_notes.txt'
     [IO.File]::WriteAllText($notesPath, $notes)
     icacls.exe $notesPath /inheritance:r /grant:r "${svc}:(R)" 'SYSTEM:(F)' 'Administrators:(F)' | Out-Null
@@ -80,8 +80,8 @@ try {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -File "' + $job + '"')
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration ([TimeSpan]::FromDays(3650))
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    Register-ScheduledTask -TaskName 'NexusOpsBackup' -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
-    Start-ScheduledTask -TaskName 'NexusOpsBackup' -ErrorAction SilentlyContinue
+    Register-ScheduledTask -TaskName 'OpsJob07' -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Start-ScheduledTask -TaskName 'OpsJob07' -ErrorAction SilentlyContinue
 
     $desktop = "C:\Users\$svc\Desktop"
     New-Item -ItemType Directory -Path $desktop -Force | Out-Null
@@ -187,7 +187,7 @@ def main() -> None:
         f"if (!(Test-Path '{user_flag}')) {{ exit 3 }}; "
         "if (!(Test-Path 'C:\\Users\\Administrator\\Desktop\\flag_win_system.txt')) { exit 4 }; "
         "if (Test-Path 'C:\\ProgramData\\ejpt-seed.json') { exit 5 }; "
-        "if ($null -eq (Get-ScheduledTask -TaskName 'NexusOpsBackup' -ErrorAction SilentlyContinue)) { exit 6 }; "
+        "if ($null -eq (Get-ScheduledTask -TaskName 'OpsJob07' -ErrorAction SilentlyContinue)) { exit 6 }; "
         "if (-not (Get-NetIPAddress -IPAddress '10.10.20.30' -ErrorAction SilentlyContinue)) { exit 8 }; "
         f"if (((icacls.exe 'C:\\ProgramData\\eJPT\\maintenance\\backup-job.ps1') -join '|') -notmatch '{user}:.*\\(M\\)') {{ exit 7 }}; "
         "exit 0"

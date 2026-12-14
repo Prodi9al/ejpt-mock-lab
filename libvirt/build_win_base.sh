@@ -16,6 +16,9 @@ DOMAIN="ejpt-win-base"
 EXPECTED_WIN_BYTES="5044094976"
 MIN_VIRTIO_BYTES="800000000"
 BUILD_TIMEOUT="2400"
+NBD="/dev/nbd0"
+
+if [ ! -b "$NBD" ]; then modprobe nbd max_part=16 || { log "error: cannot load nbd module"; exit 1; }; fi
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
 exec > >(tee -a "$BUILD_LOG") 2>&1
@@ -446,8 +449,6 @@ fi
 qemu-nbd --disconnect "$NBD" >/dev/null 2>&1 || true
 
 # --- Verify the shut-down image contains no plaintext build password ---
-NBD="/dev/nbd0"
-if [ ! -b "$NBD" ]; then modprobe nbd max_part=16 || { log "error: cannot load nbd module"; exit 1; }; fi
 qemu-nbd --disconnect "$NBD" >/dev/null 2>&1 || true
 qemu-nbd --connect="$NBD" --read-only "$BASE_IMG"
 udevadm settle 2>/dev/null || sleep 2

@@ -7,7 +7,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 
 RUN mkdir -p /var/run/sshd /var/www/nexus/backup /opt/nexus \
     && useradd -m -s /bin/bash opsadmin \
-    && echo "opsadmin ALL=(root) NOPASSWD: /usr/bin/find" > /etc/sudoers.d/opsadmin \
+    && echo "opsadmin ALL=(root) NOPASSWD: /usr/bin/env" > /etc/sudoers.d/opsadmin \
     && chmod 0440 /etc/sudoers.d/opsadmin
 
 COPY app.py /var/www/nexus/app.py

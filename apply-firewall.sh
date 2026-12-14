@@ -38,8 +38,11 @@ ip6tables -I INPUT 1 -i br-ejpt-dmz -m comment --comment "EJPT-ISO" -j DROP
 iptables -A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -m comment --comment "EJPT-ISO" -j ACCEPT
 # 2. The only inbound path to the lab: a Tailscale peer to the DMZ subnet.
 iptables -A DOCKER-USER -i tailscale0 -o br-ejpt-dmz -d 10.10.10.0/24 -m comment --comment "EJPT-ISO" -j ACCEPT
-# 3. Reverse-shell allowance: dmz-web -> any tailnet peer on high TCP ports (team listeners).
-iptables -A DOCKER-USER -i br-ejpt-dmz -o tailscale0 -s 10.10.10.10/32 -d 100.64.0.0/10 -p tcp --dport 1024:65535 -m comment --comment "EJPT-ISO" -j ACCEPT
+# 3. Reverse-shell allowance: dmz-web -> any tailnet peer on a narrow TCP listener range (team listeners).
+#    The team must deliberately pick a port inside 40000-40999.
+iptables -A DOCKER-USER -i br-ejpt-dmz -o tailscale0 -s 10.10.10.10/32 -d 100.64.0.0/10 -p tcp --dport 40000:40999 -m comment --comment "EJPT-ISO" -j ACCEPT
+# 3b. Standard pivot-tool callback port (chisel and similar agents default to 1080).
+iptables -A DOCKER-USER -i br-ejpt-dmz -o tailscale0 -s 10.10.10.10/32 -d 100.64.0.0/10 -p tcp --dport 1080 -m comment --comment "EJPT-ISO" -j ACCEPT
 # 4. DMZ must not initiate to tailnet, LAN, other Docker bridges, or the internal subnet.
 iptables -A DOCKER-USER -i br-ejpt-dmz -d 100.64.0.0/10 -m comment --comment "EJPT-ISO" -j DROP
 iptables -A DOCKER-USER -i br-ejpt-dmz -d 192.168.0.0/16 -m comment --comment "EJPT-ISO" -j DROP

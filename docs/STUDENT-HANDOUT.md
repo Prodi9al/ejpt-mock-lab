@@ -28,7 +28,7 @@ You are performing a 48-hour internal-style penetration test against **NexusOps*
 
 Only the DMZ is directly reachable. `10.10.20.0/24` should be treated as undiscovered until you find it from the DMZ host.
 
-**Shells:** catches/`nc` listeners on TCP ports **1024–65535** on your tailnet device are reachable from a compromised DMZ host. Internal hosts have no outbound route; pivot their traffic through a listener on the DMZ host (`10.10.20.10`). Bind shells also work.
+**Shells:** catches/`nc` listeners on TCP ports **40000–40999** on your tailnet device are reachable from a compromised DMZ host. Internal hosts have no outbound route; pivot their traffic through a listener on the DMZ host (`10.10.20.10`). Bind shells also work.
 
 ## Assessment
 
@@ -48,14 +48,6 @@ Only the DMZ is directly reachable. `10.10.20.0/24` should be treated as undisco
 | `/ejpt reset` | Rotate the seed and rebuild everything (invalidates old answers) |
 
 `revert` is the safe option mid-exam. `reset` is for a fresh run.
-
-## Suggested workflow
-
-1. Enumerate the DMZ host: services, web paths, and any leaked notes.
-2. Gain a foothold, escalate, and collect local configuration and flags.
-3. Pivot into the internal subnet and enumerate each host.
-4. Record evidence for every answer as you go; the question sheet mixes discovery, credentials, flags, and technique names.
-5. Submit before the 48-hour window closes.
 
 ## If something breaks
 

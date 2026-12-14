@@ -7,7 +7,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 
 RUN mkdir -p /var/run/sshd /var/run/vsftpd/empty /srv/ftp/pub /opt/asset-api /var/backups \
     && useradd -m -s /bin/bash devuser \
-    && echo "devuser ALL=(root) NOPASSWD: /usr/bin/tar" > /etc/sudoers.d/devuser \
+    && echo "devuser ALL=(root) NOPASSWD: /usr/bin/awk" > /etc/sudoers.d/devuser \
     && chmod 0440 /etc/sudoers.d/devuser
 
 COPY vsftpd.conf /etc/vsftpd.conf
