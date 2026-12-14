@@ -1,13 +1,16 @@
+import fcntl
 import grp
 import json
 import os
 import re
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 SOCK_PATH = Path("/run/ejpt-lab/control.sock")
+LOCK_PATH = Path("/run/ejpt-lab/control.lock")
 SCRIPT_PATH = "/opt/ejpt-lab/ejpt-lab.sh"
 KEY_PATH = Path("/opt/ejpt-lab/secrets/answer_key.json")
 SUBMISSIONS_PATH = Path("/opt/ejpt-lab/secrets/submissions.jsonl")
@@ -154,6 +157,20 @@ def join_info(user_id: int) -> dict:
 
 def main() -> None:
     SOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    # Hold an exclusive lock for the lifetime of the daemon. Without it, a
+    # stray invocation of this file (e.g. `python3 ejpt-labd.py join_info 1`)
+    # would run main() again, unlink the live socket path and bind a new one,
+    # orphaning the running daemon and making the path refuse connections.
+    lock_fd = os.open(LOCK_PATH, os.O_RDWR | os.O_CREAT, 0o660)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("another control daemon already holds the lock; exiting", flush=True)
+        os.close(lock_fd)
+        return
+    os.fchown(lock_fd, 0, grp.getgrnam(CONTROL_GROUP).gr_gid)
+
     if SOCK_PATH.exists():
         SOCK_PATH.unlink()
 
@@ -218,4 +235,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # Only start the server when run directly. Ad-hoc invocations such as
+    # `python3 ejpt-labd.py join_info 1` should print one answer and exit
+    # without touching the control socket.
+    if len(sys.argv) > 1 and sys.argv[1] == "join_info":
+        print(join_info(int(sys.argv[2]) if len(sys.argv) > 2 else 0)["output"])
+    else:
+        main()
