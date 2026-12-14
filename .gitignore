@@ -1,0 +1,10 @@
+secrets/
+*.env
+*.tar.gz
+__pycache__/
+*.qcow2
+*.iso
+*.pyc
+.DS_Store
+venv/
+.venv/

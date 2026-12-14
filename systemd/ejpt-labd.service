@@ -1,0 +1,15 @@
+[Unit]
+Description=eJPT Lab Control Unix Socket Daemon
+After=network.target docker.service libvirtd.service
+
+[Service]
+Type=simple
+Group=ulfrbridge
+ExecStart=/usr/bin/python3 /opt/ejpt-lab/ejpt-labd.py
+RuntimeDirectory=ejpt-lab
+RuntimeDirectoryMode=0750
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

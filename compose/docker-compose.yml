@@ -1,0 +1,61 @@
+services:
+  dmz-web:
+    build: ./dmz-web
+    container_name: ejpt-dmz-web
+    hostname: dmz-web
+    env_file:
+      - path: /opt/ejpt-lab/secrets/dmz-web.env
+        format: raw
+    networks:
+      ejpt_dmz:
+        ipv4_address: 10.10.10.10
+      ejpt_internal:
+        ipv4_address: 10.10.20.10
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SYS_CHROOT
+      - AUDIT_WRITE
+      - NET_RAW
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped
+
+  int-linux:
+    build: ./int-linux
+    container_name: ejpt-int-linux
+    hostname: int-linux
+    env_file:
+      - path: /opt/ejpt-lab/secrets/int-linux.env
+        format: raw
+    networks:
+      ejpt_internal:
+        ipv4_address: 10.10.20.20
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SYS_CHROOT
+      - AUDIT_WRITE
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped
+
+networks:
+  ejpt_dmz:
+    external: true
+  ejpt_internal:
+    external: true

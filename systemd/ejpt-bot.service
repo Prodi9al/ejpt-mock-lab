@@ -1,0 +1,17 @@
+[Unit]
+Description=eJPT Mock Lab Discord Bot
+After=network.target ejpt-labd.service
+Requires=ejpt-labd.service
+
+[Service]
+Type=simple
+User=ejptbot
+Group=ejptbot
+WorkingDirectory=/opt/ejpt-lab/bot
+EnvironmentFile=/opt/ejpt-lab/secrets/bot.env
+ExecStart=/opt/ejpt-lab/bot/.venv/bin/python /opt/ejpt-lab/bot/ejpt_bot.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
