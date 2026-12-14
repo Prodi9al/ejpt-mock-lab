@@ -3,14 +3,15 @@ set -euo pipefail
 
 # Idempotent storage provisioning for the eJPT mock lab.
 # Ensures the LVM volume group is active, the LV is mounted at /opt/ejpt-lab/data,
-# and the bind mount /var/lib/libvirt/ejpt → /opt/ejpt-lab/data/libvirt/ejpt
-# exists. This script must be run as root.
+# and the bind mount /var/lib/libvirt/ejpt ← /opt/ejpt-lab/data/libvirt exists.
+# This script must be run as root.
 
 LV_NAME="ejpt-lab-lv"
 VG_NAME="ubuntu-vg"
 MOUNT_POINT="/opt/ejpt-lab/data"
 LIBVIRT_DIR="/var/lib/libvirt/ejpt"
-LIBVIRT_BIND_SRC="${MOUNT_POINT}/libvirt/ejpt"
+# The bind source matches the fstab entry: /opt/ejpt-lab/data/libvirt → /var/lib/libvirt/ejpt
+LIBVIRT_BIND_SRC="${MOUNT_POINT}/libvirt"
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
 
@@ -41,21 +42,12 @@ chmod 0755 "${LIBVIRT_BIND_SRC}/isos" "${LIBVIRT_BIND_SRC}/images"
 # --- 4. Ensure the bind mount target directory and mount exist ---
 mkdir -p "$LIBVIRT_DIR"
 
-# A bind mount whose source directory was removed stays mounted but points at a
-# deleted inode: it lists as empty and every write fails with ENOENT. The
-# kernel records that in mountinfo as a root ending in "//deleted". Detect it
-# and rebuild the bind; otherwise leave a healthy mount alone so in-flight
-# downloads and running guests are not disturbed.
-bind_root="$(awk -v mp="$LIBVIRT_DIR" '$5 == mp { print $4; exit }' /proc/self/mountinfo)"
-bind_stale=0
-if [ -n "$bind_root" ]; then
-    case "$bind_root" in
-        *//deleted*|*deleted*) bind_stale=1 ;;
-    esac
-fi
-
-if [ "$bind_stale" -eq 1 ]; then
-    log "stale bind mount detected (${bind_root}); rebuilding"
+# Detect a stale bind mount by checking whether the original bind source
+# directory still exists on the host filesystem.  If it has been removed
+# (e.g. by `rm -rf /opt/ejpt-lab/data`), the bind mount still points at
+# a deleted inode and all writes will fail with ENOENT.
+if [ ! -d "$LIBVIRT_BIND_SRC" ]; then
+    log "bind source directory missing (${LIBVIRT_BIND_SRC}); rebuilding bind mount"
     umount "$LIBVIRT_DIR" 2>/dev/null || true
     mkdir -p "$LIBVIRT_BIND_SRC"
     mount --bind "${LIBVIRT_BIND_SRC}" "$LIBVIRT_DIR"
