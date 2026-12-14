@@ -4,7 +4,7 @@ After=network.target docker.service libvirtd.service
 
 [Service]
 Type=simple
-Group=ulfrbridge
+Group=ejptlab
 ExecStart=/usr/bin/python3 /opt/ejpt-lab/ejpt-labd.py
 RuntimeDirectory=ejpt-lab
 RuntimeDirectoryMode=0750

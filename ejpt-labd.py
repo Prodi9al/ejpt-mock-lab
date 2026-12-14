@@ -13,6 +13,7 @@ KEY_PATH = Path("/opt/ejpt-lab/secrets/answer_key.json")
 SUBMISSIONS_PATH = Path("/opt/ejpt-lab/secrets/submissions.jsonl")
 JOIN_KEY_PATH = Path("/opt/ejpt-lab/secrets/tailscale_authkey")
 ALLOWED = {"status", "start", "stop", "revert", "reset"}
+CONTROL_GROUP = "ejptlab"
 
 DOMAINS = [
     ("Assessment Methodologies (25%)", range(1, 12)),
@@ -158,7 +159,7 @@ def main() -> None:
 
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(str(SOCK_PATH))
-    os.chown(SOCK_PATH, 0, grp.getgrnam("ulfrbridge").gr_gid)
+    os.chown(SOCK_PATH, 0, grp.getgrnam(CONTROL_GROUP).gr_gid)
     os.chmod(SOCK_PATH, 0o660)
     srv.listen(8)
 

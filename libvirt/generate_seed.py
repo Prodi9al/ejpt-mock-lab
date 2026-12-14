@@ -66,6 +66,15 @@ def _md4(data: bytes) -> bytes:
     def left_rotate(x: int, n: int) -> int:
         return ((x << n) | (x >> (32 - n))) & mask
 
+    def f(x: int, y: int, z: int) -> int:
+        return ((x & y) | (~x & z)) & mask
+
+    def g(x: int, y: int, z: int) -> int:
+        return ((x & y) | (x & z) | (y & z)) & mask
+
+    def h_fn(x: int, y: int, z: int) -> int:
+        return (x ^ y ^ z) & mask
+
     msg = bytearray(data)
     bit_len = (len(data) * 8) & 0xFFFFFFFFFFFFFFFF
     msg.append(0x80)
@@ -73,31 +82,33 @@ def _md4(data: bytes) -> bytes:
         msg.append(0x00)
     msg += bit_len.to_bytes(8, "little")
 
-    shifts = [3, 7, 11, 19, 3, 7, 11, 19, 3, 7, 11, 19, 3, 7, 11, 19,
-              4, 5, 9, 13, 4, 5, 9, 13, 4, 5, 9, 13, 4, 5, 9, 13,
-              4, 5, 9, 13, 4, 5, 9, 13, 4, 5, 9, 13, 4, 5, 9, 13]
-    order2 = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15]
-    order3 = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
+    rounds = (
+        (f, 0, None),
+        (g, 0x5A827999, (0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15)),
+        (h_fn, 0x6ED9EBA1, (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)),
+    )
+    shifts = (
+        (3, 7, 11, 19),
+        (3, 5, 9, 13),
+        (3, 9, 11, 15),
+    )
+    order = ("ABCD", "DABC", "CDAB", "BCDA")
 
     for offset in range(0, len(msg), 64):
         x = [int.from_bytes(msg[offset + i * 4:offset + i * 4 + 4], "little") for i in range(16)]
         a, b, c, d = h
-        for i in range(48):
-            if i < 16:
-                f = (b & c) | (~b & d)
-                k, order = i, order2
-            elif i < 32:
-                f = (d & b) | (~d & c)
-                k, order = (5 * i + 1) & mask, order3
-            else:
-                f = b ^ c ^ d
-                k, order = (3 * i + 5) & mask, order2
-            f &= mask
-            tmp = d
-            d = c
-            c = b
-            b = (b + left_rotate((a + f + x[order[i % 16]] + k) & mask, shifts[i])) & mask
-            a = tmp
+        aa, bb, cc, dd = h
+        for r, (fn, const, indices) in enumerate(rounds):
+            for j in range(16):
+                k = j if indices is None else indices[j]
+                names = order[j % 4]
+                regs = {"A": a, "B": b, "C": c, "D": d}
+                target = names[0]
+                value = (regs[target] + fn(regs[names[1]], regs[names[2]], regs[names[3]])
+                         + x[k] + const) & mask
+                value = left_rotate(value, shifts[r][j % 4])
+                regs[target] = value
+                a, b, c, d = regs["A"], regs["B"], regs["C"], regs["D"]
         h = [(h[0] + a) & mask, (h[1] + b) & mask, (h[2] + c) & mask, (h[3] + d) & mask]
 
     return b"".join(v.to_bytes(4, "little") for v in h)
