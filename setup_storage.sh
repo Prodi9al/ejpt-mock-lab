@@ -42,14 +42,32 @@ chmod 0755 "${LIBVIRT_BIND_SRC}/isos" "${LIBVIRT_BIND_SRC}/images"
 
 # --- 4. Ensure the bind mount target directory and mount exist ---
 mkdir -p "$LIBVIRT_DIR"
-# If the bind mount source dir already bind-mounted, ensure it's clean
-if mountpoint -q "$LIBVIRT_DIR" 2>/dev/null; then
-    # Unmount first to replace with fresh bind
-    umount "$LIBVIRT_DIR" 2>/dev/null || true
+
+# A bind mount whose source directory was removed stays mounted but points at a
+# deleted inode: it lists as empty and every write fails with ENOENT. The
+# kernel records that in mountinfo as a root ending in "//deleted". Detect it
+# and rebuild the bind; otherwise leave a healthy mount alone so in-flight
+# downloads and running guests are not disturbed.
+bind_root="$(awk -v mp="$LIBVIRT_DIR" '$5 == mp { print $4; exit }' /proc/self/mountinfo)"
+bind_stale=0
+if [ -n "$bind_root" ]; then
+    case "$bind_root" in
+        *//deleted*|*deleted*) bind_stale=1 ;;
+    esac
 fi
-# Bind-mount the LV's libvirt/ejpt subtree to /var/lib/libvirt/ejpt
-mount --bind "${LIBVIRT_BIND_SRC}" "$LIBVIRT_DIR" 2>/dev/null || \
-    log "warning: bind mount attempt returned non-zero (may already be set up)"
+
+if [ "$bind_stale" -eq 1 ]; then
+    log "stale bind mount detected (${bind_root}); rebuilding"
+    umount "$LIBVIRT_DIR" 2>/dev/null || true
+    mkdir -p "$LIBVIRT_BIND_SRC"
+    mount --bind "${LIBVIRT_BIND_SRC}" "$LIBVIRT_DIR"
+elif ! mountpoint -q "$LIBVIRT_DIR" 2>/dev/null; then
+    log "bind mount missing; creating"
+    mount --bind "${LIBVIRT_BIND_SRC}" "$LIBVIRT_DIR"
+else
+    log "bind mount healthy; leaving it in place"
+fi
+
 chown root:kvm "$LIBVIRT_DIR"
 chmod 0755 "$LIBVIRT_DIR"
 
