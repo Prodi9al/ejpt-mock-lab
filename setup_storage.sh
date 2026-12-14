@@ -19,7 +19,7 @@ if ! vgs | grep -q "$VG_NAME"; then
     log "error: volume group $VG_NAME not found"
     exit 1
 fi
-if ! lvs --noheadings -o lv_name "${VG_NAME}" 2>/dev/null | grep -qx "$LV_NAME"; then
+if ! lvs --noheadings -o lv_name "${VG_NAME}" 2>/dev/null | tr -d '[:space:]' | grep -qx "$LV_NAME"; then
     log "error: logical volume $LV_NAME not found in $VG_NAME"
     exit 1
 fi
