@@ -14,11 +14,33 @@ answer submission.
 | `ejpt-labd.py` | Control daemon over a Unix socket: lab actions, grading, join helper |
 | `verify_lab.py` | End-to-end verification of containers, Windows guest, flags and isolation |
 | `apply-firewall.sh` | Host firewall rules enforcing lab network isolation |
+| `setup_networks.sh` | Idempotent creation of the Docker and libvirt networks |
+| `setup_storage.sh` | Idempotent provisioning of the LVM volume and libvirt bind mount |
 | `bot/` | Discord bot for `/ejpt`, `/ejpt-questions`, `/ejpt-join`, `/ejpt-grade` |
 | `systemd/` | systemd units for the control daemon and the Discord bot |
 | `docs/` | Student handout and instructor solve path |
 
 Runtime state, secrets, and guest images are intentionally excluded from this repo.
+
+## Storage layout
+
+The Windows guest images and ISOs are large, so they live on a dedicated LVM
+logical volume rather than on the root filesystem:
+
+```
+/dev/ubuntu-vg/ejpt-lab-lv  →  /opt/ejpt-lab/data          (ext4, LV mount)
+  /opt/ejpt-lab/data/libvirt/ejpt  →  /var/lib/libvirt/ejpt  (bind mount)
+    ├── isos/    win2022-eval.iso, virtio-win.iso
+    └── images/  win2022-base.qcow2, win2022-overlay.qcow2
+```
+
+`/opt/ejpt-lab/data` is a mount point. Never delete it with `rm -rf`: the
+recursive delete follows into the mounted volume and destroys the guest images
+and ISOs. To redeploy the application tree, replace its contents in place
+instead, and run `setup_storage.sh` afterwards to repair the bind mount.
+
+`setup_storage.sh` is idempotent and recreates both the LV mount and the bind
+mount if either is missing.
 
 ## Architecture
 
@@ -57,6 +79,13 @@ sudo mkdir -p /opt/ejpt-lab/secrets
 sudo chmod 700 /opt/ejpt-lab/secrets
 ```
 
+Provision storage (LVM volume + libvirt bind mount) and networks:
+
+```bash
+sudo /opt/ejpt-lab/setup_storage.sh
+sudo /opt/ejpt-lab/setup_networks.sh
+```
+
 Generate the seeded secrets and per-target environment files:
 
 ```bash
@@ -70,12 +99,18 @@ sudo /opt/ejpt-lab/ejpt-lab.sh start
 sudo /opt/ejpt-lab/verify_lab.py
 ```
 
-Build the Windows target (first run only, needs the ISO):
+Build the Windows target (first run only, needs the ISOs):
 
 ```bash
+sudo /opt/ejpt-lab/download_isos.py
 sudo /opt/ejpt-lab/libvirt/build_win_base.sh
 sudo /opt/ejpt-lab/libvirt/build_win_overlay.sh
 ```
+
+`download_isos.py` reads the two source URLs from
+`/opt/ejpt-lab/secrets/iso_urls.json` and verifies each download against the
+published sizes and the SHA-256 sums recorded in
+`libvirt/iso_checksums.sha256`.
 
 ## Secrets layout (`/opt/ejpt-lab/secrets`, root-only)
 
@@ -104,7 +139,14 @@ credentials are exposed to the bot process.
 
 - `docs/STUDENT-HANDOUT.md` — candidate briefing
 - `docs/SOLVE-PATH.md` — instructor walkthrough (no seeded values)
+- `docs/TESTER-README.md` — readme shipped in the tester pack
 - `ejpt_mock_questions.md` — the 45-question assessment sheet
+
+Build the tester pack (the four tester documents, leak-scanned, nothing else):
+
+```bash
+./build_tester_pack.sh
+```
 
 ## Disclaimer
 
