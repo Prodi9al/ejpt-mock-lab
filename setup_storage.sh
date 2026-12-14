@@ -6,7 +6,7 @@ set -euo pipefail
 # and the bind mount /var/lib/libvirt/ejpt → /opt/ejpt-lab/data/libvirt/ejpt
 # exists. This script must be run as root.
 
-LV_NAME="ubuntu--vg-ejpt--lab--lv"
+LV_NAME="ejpt-lab-lv"
 VG_NAME="ubuntu-vg"
 MOUNT_POINT="/opt/ejpt-lab/data"
 LIBVIRT_DIR="/var/lib/libvirt/ejpt"
@@ -19,18 +19,16 @@ if ! vgs | grep -q "$VG_NAME"; then
     log "error: volume group $VG_NAME not found"
     exit 1
 fi
-if ! lvdisplay "/${VG_NAME}/${LV_NAME}" >/dev/null 2>&1; then
+if ! lvs --noheadings -o lv_name "${VG_NAME}" 2>/dev/null | grep -qx "$LV_NAME"; then
     log "error: logical volume $LV_NAME not found in $VG_NAME"
     exit 1
 fi
-vgchange -ay "/${VG_NAME}/${LV_NAME}" 2>/dev/null || true
+vgchange -ay "$VG_NAME" 2>/dev/null || true
 
 # --- 2. Mount the LV at /opt/ejpt-lab/data if not already ---
 if ! mountpoint -q "$MOUNT_POINT" 2>/dev/null; then
     mkdir -p "$MOUNT_POINT"
-    # The LV root may contain a `libvirt` dir; create it if absent
-    mkdir -p "$LIBVIRT_BIND_SRC"
-    mount "/${VG_NAME}/${LV_NAME}" "$MOUNT_POINT" 2>/dev/null || \
+    mount "/dev/${VG_NAME}/${LV_NAME}" "$MOUNT_POINT" 2>/dev/null || \
         log "warning: mount attempt returned non-zero (may already be mounted)"
 fi
 
