@@ -1,0 +1,21 @@
+[Unit]
+Description=eJPT Mock Lab 48-hour auto-shutdown guardian
+After=docker.service libvirtd.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/ejpt-lab/lab_guardian.py
+Restart=always
+RestartSec=10
+StateDirectory=ejpt-lab/guardian
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/ejpt-lab/guardian
+
+[Install]
+WantedBy=multi-user.target
