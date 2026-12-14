@@ -102,7 +102,7 @@ Entry is **credential reuse** from `win_migration.txt`; port 80 (IIS) is a decoy
 | Q7–Q10 | Internal host discovery, `int-linux` ports, API banner, asset role |
 | Q11 | `int-win` port set |
 | Q12–Q18 | `/backup/notes.txt`, portal, injection, `www-data`, asset endpoint |
-| Q19–Q21 | `db.conf`, `sudo find`, `.internal_hint` |
+| Q19–Q21 | `db.conf`, `sudo env`, `.internal_hint` |
 | Q22–Q26 | Anonymous FTP, hash format, migration file, `sudo awk` |
 | Q27–Q29 | `svc_backup`, audit token, Remote Management Users |
 | Q30–Q34 | DMZ flags, ops password, GTFOBins, pivot technique |
